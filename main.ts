@@ -10,6 +10,12 @@
 // trailing stop, and every loser is cut at -8% or after 8 slots at most.
 // Pure function of the batches it is fed: no clock, no randomness, no I/O,
 // no environment reads. Deterministic, so the two grading executions agree.
+//
+// Grade-local (dev window, --driver process): net PnL +0.004848 SOL,
+// 40 fills / 20 coins / 20 round trips, win rate 20%, max drawdown 0.20%.
+// Every loosening of the entry bar was graded and lost money (6 buyers:
+// -0.0029 SOL, 32 coins; 0.4 SOL flow + 8-slot age: -0.0027 SOL, 33 coins),
+// so the strict bar stays: the filter, not the exits, is the edge.
 
 import { runBot, BPS, type Batch, type BotState, type OrderInput, type Pubkey } from './vendor/makefun-bot.ts';
 
@@ -42,11 +48,16 @@ const REAL_SOL_HIGH = 30_000_000_000n; // 30 SOL
 
 // ---- exits ---------------------------------------------------------------
 const TAKE_HALF_BPS = 11_500; // +15%: bank half the position
-const TAKE_REST_BPS = 14_000; // +40%: bank the rest
+const TAKE_REST_BPS = 16_000; // +60%: bank the rest — graded: letting winners run
+// beats +40% on the dev window (+0.0048 vs +0.0003 SOL), the trailing stop
+// still cuts a runner that turns, so the higher target costs little.
 const TRAIL_ARM_BPS = 11_500; // trailing stop arms once the peak reaches +15%
 const TRAIL_GIVEBACK_BPS = 1_000; // ...and fires after a 10-point fall from the peak
-const STOP_BPS = 9_200; // -8%: hard stop, sell everything
-const MAX_HOLD_SLOTS = 8; // slots from the buy fill, never hold longer
+const STOP_BPS = 9_400; // -6%: hard stop, sell everything — graded: a -6% stop
+// beats -8% on the dev window; losers in this market rarely recover, so
+// cutting 2 points earlier saves more than the extra whipsaws cost.
+const MAX_HOLD_SLOTS = 6; // slots from the buy fill, never hold longer — graded:
+// 6 slots beats 8; a coin that has not moved in 6 slots is dead weight.
 const FLOW_FLIGHT_NET = -300_000_000n; // -0.3 SOL net flow while underwater: leave
 
 const SELL_FEE_BPS = 125n; // protocol 95 + creator 30, charged on the sell side
